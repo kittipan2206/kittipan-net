@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { sound } from "@/lib/sound";
 
@@ -30,7 +30,7 @@ const K_GLYPH = ["10000", "10010", "10100", "11000", "10100", "10010", "10001"];
 
 export function Logo({
   size = 28,
-  dot = "#161616",
+  dot = "#171715",
   plate = "var(--accent)",
 }: {
   size?: number;
@@ -69,72 +69,27 @@ export function LcdText({ text, className }: { text: string; className?: string 
   );
 }
 
-export function Caps({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+/** Native <dialog>: focus trap, Esc and backdrop come with the platform. */
+export function Modal({ label, onClose, className, children }: { label: string; onClose: () => void; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
   return (
-    <span className={clsx("caps font-mono text-sub", className)}>
-      {children}
-    </span>
-  );
-}
-
-/** Sun (or moon) on an arc; progress 0 = sunrise, 1 = sunset, null = night. */
-export function SunArc({
-  progress,
-  width = 264,
-  height = 92,
-}: {
-  progress: number | null;
-  width?: number;
-  height?: number;
-}) {
-  const pad = 12;
-  const cx = width / 2;
-  const cy = height - 8;
-  const rx = width / 2 - pad;
-  const ry = height - 20;
-  const theta = Math.PI * (1 - (progress ?? 0));
-  const sx = cx + rx * Math.cos(theta);
-  const sy = cy - ry * Math.sin(theta);
-  return (
-    <svg
-      width="100%"
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={
-        progress === null
-          ? "The sun is down in Bangkok"
-          : "Sun position over Bangkok"
-      }
+    <dialog
+      ref={ref}
+      aria-label={label}
+      className={clsx("modal", className)}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <path
-        d={`M${pad} ${cy} A${rx} ${ry} 0 0 1 ${width - pad} ${cy}`}
-        fill="none"
-        stroke="var(--lcd-line)"
-        strokeWidth="1.5"
-        strokeDasharray="3 5"
-      />
-      <line x1="4" y1={cy} x2={width - 4} y2={cy} stroke="var(--lcd-line)" />
-      {progress === null ? (
-        <circle
-          cx={width * 0.27}
-          cy={height * 0.38}
-          r="7"
-          fill="none"
-          stroke="var(--lcd-text)"
-          strokeWidth="1.5"
-        />
-      ) : (
-        <>
-          <circle cx={sx} cy={sy} r="14" fill="var(--lcd-ink)" opacity="0.18" />
-          <circle cx={sx} cy={sy} r="7" fill="var(--lcd-ink)" />
-        </>
-      )}
-    </svg>
+      {children}
+    </dialog>
   );
 }

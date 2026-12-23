@@ -1,8 +1,11 @@
 // kittipan OS service worker: installable + works offline after the first visit.
 // Hashed Next.js assets are immutable → cache-first. Pages → network-first with offline fallback.
 // Never touches private or auth routes.
-const CACHE = "kos-v3";
+const CACHE = "kos-v4";
 const SHELL = ["/", "/favicon.svg", "/icon-192.png", "/manifest.webmanifest"];
+
+// Callers clone first: once the page starts reading a response it can no longer be cloned.
+const save = (key, copy) => caches.open(CACHE).then((cache) => cache.put(key, copy));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
@@ -26,7 +29,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(request).then((res) => {
-            if (res.ok) caches.open(CACHE).then((cache) => cache.put(request, res.clone()));
+            if (res.ok) save(request, res.clone());
             return res;
           }),
       ),
@@ -38,10 +41,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok) caches.open(CACHE).then((cache) => cache.put("/", res.clone()));
+          if (res.ok) save(url.pathname, res.clone());
           return res;
         })
-        .catch(() => caches.match("/")),
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/"))),
     );
   }
 });

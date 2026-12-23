@@ -19,7 +19,7 @@ const [major, minor, patch] = pkg.version.split(".").map(Number);
 const next = bump === "major" ? `${major + 1}.0.0` : bump === "minor" ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`;
 
 const changelog = readFileSync("CHANGELOG.md", "utf8");
-if (!/## \[Unreleased\]\n+-/.test(changelog)) {
+if (!/## \[Unreleased\]\n+(-|###)/.test(changelog)) {
   console.error("CHANGELOG.md has no entries under ## [Unreleased]");
   process.exit(1);
 }

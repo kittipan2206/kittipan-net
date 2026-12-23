@@ -5,6 +5,36 @@ Add entries under **Unreleased** as you work, then run `npm run release -- <patc
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-23
+
+### Added
+- Bangkok skyline wallpaper drawn in code: MahaNakhon, Baiyoke, Wat Arun and the Rama VIII bridge, with clouds, trains, stars, the real moon phase, and rain when it rains.
+- Drag the sun on the clock panel to see any hour, or play a whole day as a time-lapse.
+- Case studies for each project, also as plain pages at `/work/<id>/` that search engines and link previews can read.
+- Printable résumé at `/resume/`.
+- Beat: a 16-step drum machine whose patterns are shared as a link.
+- Booth: a dot-matrix photo booth. The camera picture never leaves the tab.
+- Window overview, half-screen snapping, keyboard shortcuts and a shortcut list.
+- Quick Look: select a file and press Space.
+- Air quality (PM2.5) next to the weather.
+- Spotlight finds work and files, and takes a time such as `18:30`.
+- Terminal: `sun`, `timelapse`, `windows`, `resume`.
+- The owner can edit the "Now" line from Launchpad (needs the `NOW_KV` binding, see `docs/cloudflare-access.md`).
+- Sitemap, robots.txt and structured data.
+
+### Changed
+- New visual design: larger type, calmer windows, solid app icons, one clock panel instead of three widgets.
+- About opens with real work instead of a list of skills.
+- On phones the browser's Back button closes an app.
+- Desktop icons start on the left with files first. Saved icon and window positions from 3.x are reset once.
+
+### Fixed
+- Minimized notes, folders and images had no way back from the dock.
+- The service worker could fail to save a page for offline use.
+
+### Removed
+- Unused packages `canvas-confetti` and `tailwind-merge`.
+
 ## [3.2.0] - 2026-09-27
 
 ### Added

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { sound } from "@/lib/sound";
 import { newGame, step, tickMs, turn, type Dir, type Game } from "../snake";
-import { Caps, Key } from "../ui";
+import { Key } from "../ui";
 
 const W = 24;
 const H = 16;
@@ -173,19 +173,16 @@ export function Snake() {
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-label="Snake game. Arrow keys or WASD to steer, space to start or pause."
-      className="flex h-full flex-col gap-3 p-4 outline-none"
+      className="flex min-h-full flex-col gap-3 px-5 pb-5 pt-1 outline-none"
     >
-      <div className="flex items-center justify-between font-mono text-xs text-sub">
-        <Caps>
-          Score{" "}
-          <span className="text-ink">{String(score).padStart(3, "0")}</span>
-        </Caps>
-        <Caps>
-          Hi <span className="text-ink">{String(hi).padStart(3, "0")}</span>
-        </Caps>
+      <div className="flex items-baseline justify-between text-[16px]">
+        <span>
+          Score <span className="text-[24px] font-bold">{score}</span>
+        </span>
+        <span className="text-sub">Best {hi}</span>
       </div>
       <div
-        className="lcd relative p-2"
+        className="lcd relative p-[11px]"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         style={{ touchAction: "none" }}
@@ -194,13 +191,13 @@ export function Snake() {
           ref={canvas}
           width={W * 20}
           height={H * 20}
-          className="block w-full [image-rendering:pixelated]"
+          className="mx-auto block max-h-[max(200px,calc(100cqh-140px))] max-w-full rounded-[10px]"
         />
         {status === "ready" && (
           <button
             type="button"
             onClick={start}
-            className="absolute inset-0 flex items-center justify-center bg-black/40 font-dot text-[28px] font-extrabold tracking-wide text-lcd-ink sm:text-[34px]"
+            className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/45 font-dot text-[28px] font-extrabold tracking-wide text-lcd-ink sm:text-[34px]"
           >
             <span className="md:hidden">TAP TO PLAY</span>
             <span className="hidden md:inline">PRESS SPACE</span>
@@ -210,7 +207,7 @@ export function Snake() {
           <button
             type="button"
             onClick={start}
-            className="absolute inset-0 flex items-center justify-center bg-black/40 font-dot text-[28px] font-extrabold tracking-wide text-lcd-ink sm:text-[34px]"
+            className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/45 font-dot text-[28px] font-extrabold tracking-wide text-lcd-ink sm:text-[34px]"
           >
             {label}
           </button>
@@ -251,9 +248,7 @@ export function Snake() {
           <ChevronRight aria-hidden />
         </Key>
       </div>
-      <Caps className="hidden text-center md:block">
-        arrows / wasd · space to pause
-      </Caps>
+      <p className="m-0 hidden text-[15px] text-sub md:block">Arrow keys or WASD to steer. Space to pause.</p>
     </div>
   );
 }

@@ -5,14 +5,12 @@ export type Localized = Record<Lang, string>;
 export interface SocialLink {
   id: string;
   label: string;
-  code: string;
   handle: string;
   url: string;
 }
 
 export const profile = {
   name: "Kittipan Sankoh",
-  monogram: "KS",
   role: {
     en: "Software & Mobile Engineer",
     th: "วิศวกรซอฟต์แวร์และแอปมือถือ",
@@ -23,8 +21,12 @@ export const profile = {
   email: "me@kittipan.net",
   github: "https://github.com/kittipan2206",
   statement: {
-    en: "I build cross-platform mobile apps (Flutter / iOS / Android) and modern web systems — and wire up everything else around me, from my smart home to the AI agents that help me work.",
-    th: "ผมสร้างแอปมือถือข้ามแพลตฟอร์ม (Flutter / iOS / Android) และระบบเว็บสมัยใหม่ แล้วก็ชอบต่อทุกอย่างรอบตัวให้เป็นระบบ ตั้งแต่บ้านอัจฉริยะไปจนถึง AI agent ที่ช่วยผมทำงาน",
+    en: "Software and mobile engineer in Bangkok. I build cross-platform apps and web systems, and wire up everything around me, from my smart home to the AI agents that help me work.",
+    th: "วิศวกรซอฟต์แวร์และแอปมือถือในกรุงเทพฯ ผมสร้างแอปข้ามแพลตฟอร์มและระบบเว็บ แล้วก็ชอบต่อทุกอย่างรอบตัวให้เป็นระบบ ตั้งแต่บ้านอัจฉริยะไปจนถึง AI agent ที่ช่วยทำงาน",
+  } as Localized,
+  tools: {
+    en: "Mostly Flutter, Next.js and TypeScript, running on Supabase and Cloudflare.",
+    th: "ส่วนใหญ่ใช้ Flutter, Next.js และ TypeScript รันบน Supabase กับ Cloudflare",
   } as Localized,
   domains: [
     {
@@ -34,10 +36,9 @@ export const profile = {
         th: "พัฒนาแอปพลิเคชันมือถือ",
       } as Localized,
       description: {
-        en: "Cross-platform apps with native integrations, reactive state and fluid motion.",
-        th: "แอปข้ามแพลตฟอร์มที่เชื่อมฟีเจอร์ของเครื่องจริง จัดการ state แบบ reactive และเคลื่อนไหวลื่นไหล",
+        en: "Cross-platform apps for Android and iOS, built with Flutter and native device features.",
+        th: "แอปข้ามแพลตฟอร์มสำหรับ Android และ iOS ด้วย Flutter เชื่อมกับฟีเจอร์ของเครื่องจริง",
       } as Localized,
-      highlights: "Clean Architecture · Offline-first · Store delivery",
     },
     {
       badge: "React · Next.js · TypeScript",
@@ -46,10 +47,9 @@ export const profile = {
         th: "สถาปัตยกรรมเว็บและระบบ",
       } as Localized,
       description: {
-        en: "Modern web apps, public portals and secure APIs with edge-first delivery.",
-        th: "เว็บแอปสมัยใหม่ พอร์ทัลสาธารณะ และ API ที่ปลอดภัย ส่งผ่าน edge ให้เร็วที่สุด",
+        en: "Web apps, public portals and secure APIs, served from the edge.",
+        th: "เว็บแอป พอร์ทัลสาธารณะ และ API ที่ปลอดภัย ให้บริการจาก edge",
       } as Localized,
-      highlights: "Static edge · Type-safe APIs · Responsive UX",
     },
   ],
   stack: [
@@ -63,37 +63,33 @@ export const profile = {
   ],
   now: {
     text: {
-      en: "Building kittipan OS — a personal operating system for the web.",
+      en: "Building kittipan OS, a personal operating system for the web.",
       th: "กำลังสร้าง kittipan OS ระบบปฏิบัติการส่วนตัวบนเว็บ",
     } as Localized,
-    updated: "2026-09-27",
+    updated: "2026-12-23",
   },
   links: [
     {
       id: "linkedin",
       label: "LinkedIn",
-      code: "in",
       handle: "in/kittipan-sankoh",
       url: "https://www.linkedin.com/in/kittipan-sankoh/",
     },
     {
       id: "github",
       label: "GitHub",
-      code: "GH",
       handle: "kittipan2206",
       url: "https://github.com/kittipan2206",
     },
     {
       id: "facebook",
       label: "Facebook",
-      code: "FB",
       handle: "yourkittipan",
       url: "https://facebook.com/yourkittipan",
     },
     {
       id: "email",
       label: "Email",
-      code: "@",
       handle: "me@kittipan.net",
       url: "mailto:me@kittipan.net",
     },
@@ -101,57 +97,68 @@ export const profile = {
 };
 
 export interface Project {
+  /** also the address: /work/<id>/ */
   id: string;
-  code: string;
   name: string;
   year: string;
+  /** one line for lists */
+  line: Localized;
   kind: Localized;
   summary: Localized;
   points: Localized[];
   stack: string[];
-  media?: { video: string; poster: string };
+  /** desktop and phone captures, plus an optional walkthrough */
+  shots: { wide: string; phone: string; video?: string; poster?: string };
+  /** colour the captures sit on */
+  ground: string;
   links: { label: string; url: string }[];
 }
 
 // Public work only: private repos and client projects never go here (the repo is public).
 export const projects: Project[] = [
   {
-    id: "kittipan-os",
-    code: "OS",
-    name: "kittipan OS",
-    year: "2026",
-    kind: { en: "Personal site · browser OS", th: "เว็บส่วนตัว · OS บนเบราว์เซอร์" },
-    summary: {
-      en: "The site you're using: a personal operating system for the web. Guests explore; the owner unlocks a private hub behind Cloudflare Access.",
-      th: "เว็บที่คุณกำลังใช้อยู่ ระบบปฏิบัติการส่วนตัวบนเว็บ คนทั่วไปเข้ามาเล่นได้ ส่วนเจ้าของปลดล็อกศูนย์กลางส่วนตัวผ่าน Cloudflare Access",
-    },
-    points: [
-      { en: "Lighting follows the real sun over Bangkok, computed in the browser", th: "แสงของทั้ง OS เปลี่ยนตามดวงอาทิตย์จริงเหนือกรุงเทพ คำนวณในเบราว์เซอร์" },
-      { en: "Owner mode verified twice: Cloudflare Access + JWT check in a Pages Function", th: "โหมดเจ้าของตรวจสองชั้น ทั้ง Cloudflare Access และตรวจ JWT ใน Pages Function" },
-      { en: "Static export on the edge — runs at 0 THB a month", th: "Static export บน edge ค่าใช้จ่าย 0 บาทต่อเดือน" },
-    ],
-    stack: ["Next.js", "TypeScript", "Tailwind", "Framer Motion", "Cloudflare Pages"],
-    media: { video: "/projects/kittipan-os.mp4", poster: "/projects/kittipan-os.jpg" },
-    links: [{ label: "Source", url: "https://github.com/kittipan2206/kittipan-net" }],
-  },
-  {
     id: "khuandon",
-    code: "KD",
     name: "Khuan Don Agriculture Portal",
     year: "2026",
-    kind: { en: "Public service portal · local government", th: "พอร์ทัลบริการประชาชน · อบต." },
+    line: {
+      en: "Villagers file requests from their phone and track them by code, without a trip to the office.",
+      th: "ชาวบ้านแจ้งเรื่องผ่านมือถือ ติดตามด้วยรหัส ไม่ต้องเดินทางไปสำนักงาน",
+    },
+    kind: { en: "Public services for a local government", th: "บริการประชาชนขององค์กรท้องถิ่น" },
     summary: {
-      en: "Online agriculture services for Khuan Don SAO, Satun: villagers file requests from their phone, track them by code, and follow farming news — no trip to the office.",
-      th: "บริการด้านการเกษตรออนไลน์ของ อบต.ควนโดน จ.สตูล ชาวบ้านแจ้งเรื่องผ่านมือถือ ติดตามสถานะด้วยรหัส และดูข่าวงานเกษตรได้ ไม่ต้องเดินทางไปสำนักงาน",
+      en: "Online farming services for Khuan Don, a subdistrict in Satun. People file a request from their phone, follow it by code and read farming news, all without a trip to the office.",
+      th: "บริการด้านการเกษตรออนไลน์ของ อบต.ควนโดน จ.สตูล ชาวบ้านแจ้งเรื่องผ่านมือถือ ติดตามสถานะด้วยรหัส และอ่านข่าวงานเกษตรได้ โดยไม่ต้องเดินทางไปสำนักงาน",
     },
     points: [
-      { en: "Request tracking by code, with email updates", th: "ติดตามเรื่องร้องเรียนด้วยรหัส พร้อมแจ้งเตือนทางอีเมล" },
-      { en: "Admin CMS: rich-text news and services, drag-to-sort, maps", th: "ระบบหลังบ้าน เขียนข่าวและบริการแบบ rich text ลากเรียงลำดับ และแผนที่" },
-      { en: "Mobile-first Thai design, built for people who only have a phone", th: "ออกแบบภาษาไทยโดยคิดจากมือถือก่อน สำหรับคนที่มีแค่มือถือ" },
+      { en: "Every request gets a code to track it by, with updates sent by email", th: "ทุกเรื่องที่แจ้งมีรหัสให้ติดตาม พร้อมแจ้งความคืบหน้าทางอีเมล" },
+      { en: "Staff write news and services themselves, sort them by dragging, and pin places on a map", th: "เจ้าหน้าที่เขียนข่าวและบริการเองได้ ลากเรียงลำดับ และปักหมุดบนแผนที่" },
+      { en: "Designed in Thai and for phones first, because that is what people there have", th: "ออกแบบเป็นภาษาไทยและคิดจากมือถือก่อน เพราะคนในพื้นที่มีแค่มือถือ" },
     ],
     stack: ["Next.js", "Supabase", "Tiptap", "Leaflet", "Resend"],
-    media: { video: "/projects/khuandon.mp4", poster: "/projects/khuandon.jpg" },
-    links: [{ label: "Live site", url: "https://khuandon-web.vercel.app" }],
+    shots: { wide: "/projects/khuandon-wide.jpg", phone: "/projects/khuandon-phone.jpg", video: "/projects/khuandon.mp4", poster: "/projects/khuandon.jpg" },
+    ground: "#d8d2c0",
+    links: [{ label: "Open live site", url: "https://khuandon-web.vercel.app" }],
+  },
+  {
+    id: "kittipan-os",
+    name: "kittipan OS",
+    year: "2026",
+    line: { en: "The system you are using now.", th: "ระบบที่คุณกำลังใช้อยู่ตอนนี้" },
+    kind: { en: "Personal site that works like a computer", th: "เว็บส่วนตัวที่ทำงานเหมือนคอมพิวเตอร์" },
+    summary: {
+      en: "A personal operating system for the web. Guests explore the desktop, and the owner unlocks a private side behind Cloudflare Access.",
+      th: "ระบบปฏิบัติการส่วนตัวบนเว็บ คนทั่วไปเข้ามาเล่นบนเดสก์ท็อปได้ ส่วนเจ้าของปลดล็อกพื้นที่ส่วนตัวผ่าน Cloudflare Access",
+    },
+    points: [
+      { en: "The light follows the real sun over Bangkok, worked out in the browser. Drag it to see another hour", th: "แสงทั้งระบบเปลี่ยนตามดวงอาทิตย์จริงเหนือกรุงเทพฯ คำนวณในเบราว์เซอร์ ลากดวงอาทิตย์เพื่อดูเวลาอื่นได้" },
+      { en: "The skyline is drawn in code, with real weather, dust levels and moon phase", th: "เส้นขอบฟ้าวาดด้วยโค้ดทั้งหมด ใช้สภาพอากาศ ค่าฝุ่น และข้างขึ้นข้างแรมจริง" },
+      { en: "Owner sign-in is checked twice, and private links never ship in the page", th: "การเข้าระบบของเจ้าของตรวจสองชั้น และลิงก์ส่วนตัวไม่เคยอยู่ในหน้าเว็บ" },
+      { en: "A static site on Cloudflare that costs 0 baht a month to run", th: "เป็น static site บน Cloudflare ค่าใช้จ่าย 0 บาทต่อเดือน" },
+    ],
+    stack: ["Next.js", "TypeScript", "Tailwind", "Canvas", "Web Audio", "Cloudflare Pages"],
+    shots: { wide: "/projects/kittipan-os-wide.jpg", phone: "/projects/kittipan-os-phone.jpg" },
+    ground: "#2c4a63",
+    links: [{ label: "Read the source", url: "https://github.com/kittipan2206/kittipan-net" }],
   },
 ];
 
@@ -181,5 +188,7 @@ export const archive: { name: string; note: Localized; url: string; year: string
     url: "https://www.youtube.com/channel/UCaDCwZpf36YyALB5D_LvWlA",
   },
 ];
+
+export const projectById = (id: string | null | undefined) => projects.find((p) => p.id === id);
 
 export const pick = (value: Localized, lang: Lang) => value[lang];
