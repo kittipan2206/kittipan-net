@@ -6,14 +6,14 @@ import { motion, type TargetAndTransition, type Variants } from "framer-motion";
 import { clsx } from "clsx";
 import { sound } from "@/lib/sound";
 import { appById, type AppId } from "./apps";
-import { useOS, type Win } from "./state";
+import { projectById } from "@/config/profile";
+import { DOCK_CLEARANCE, MENU_H, useOS, type Win } from "./state";
+import { halfFrame } from "./shortcuts";
 
-const MENU_H = 36;
-const DOCK_CLEARANCE = 96;
 const MIN_W = 360;
 const MIN_H = 240;
 const SNAP_EDGE = 6;
-const EASE = [0.2, 0.7, 0.2, 1] as const;
+const EASE = [0.16, 1, 0.3, 1] as const;
 
 type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 type Snap = "left" | "right" | "max" | null;
@@ -32,13 +32,6 @@ const HANDLES: { edge: Edge; className: string }[] = [
 
 type Gesture = { kind: "move" } | { kind: "resize"; edge: Edge };
 
-function snapFrame(snap: Exclude<Snap, "max" | null>) {
-  const vw = window.innerWidth;
-  const h = window.innerHeight - MENU_H - 8 - DOCK_CLEARANCE;
-  const w = Math.round(vw / 2 - 12);
-  return { x: snap === "left" ? 8 : vw - w - 8, y: MENU_H + 8, w, h };
-}
-
 // Where a window flies to when minimized: its key in the dock.
 function dockPose(win: Win): TargetAndTransition {
   const key = document.querySelector(`[data-dock-key="${win.id}"]`);
@@ -55,24 +48,53 @@ function dockPose(win: Win): TargetAndTransition {
     y: r.top + r.height / 2 - (top + h / 2),
     scale: 0.06,
     opacity: 0,
-    transition: { duration: 0.3, ease: [0.4, 0, 0.9, 0.6] as const },
+    transition: { duration: 0.32, ease: [0.5, 0, 0.75, 0.4] as const },
+  };
+}
+
+export interface Slot {
+  index: number;
+  count: number;
+}
+
+/** Overview: every window shrinks into its own cell of a grid that fills the screen above the dock. */
+function overviewPose(win: Win, { index, count }: Slot): TargetAndTransition {
+  const cols = count <= 3 ? count : Math.round(Math.sqrt(count * 1.4));
+  const rows = Math.ceil(count / cols);
+  const row = Math.floor(index / cols);
+  const inRow = row === rows - 1 ? count - row * cols : cols;
+  const cw = (innerWidth - 80) / cols;
+  const ch = (innerHeight - MENU_H - DOCK_CLEARANCE - 20) / rows;
+  const w = win.maximized ? innerWidth - 24 : win.w;
+  const h = win.maximized ? innerHeight - MENU_H - 12 - DOCK_CLEARANCE : win.h;
+  const cx = innerWidth / 2 + ((index % cols) - (inRow - 1) / 2) * cw;
+  const cy = MENU_H + 20 + ch * (row + 0.5) - 10;
+  return {
+    x: cx - ((win.maximized ? 12 : win.x) + w / 2),
+    y: cy - ((win.maximized ? MENU_H + 12 : win.y) + h / 2),
+    scale: Math.min((cw - 36) / w, (ch - 64) / h, 0.9),
+    opacity: 1,
+    transition: { duration: 0.42, ease: EASE },
   };
 }
 
 export function Window({
   win,
   focused,
+  slot,
   children,
 }: {
   win: Win;
   focused: boolean;
+  /** place in the overview grid, or null when overview is closed */
+  slot: Slot | null;
   children: ReactNode;
 }) {
   const { dispatch, close, state } = useOS();
   const app = appById(win.id);
   // Document windows (Notes, Folder, Preview) show the open file's name.
   const docId = state.docs[win.id as keyof typeof state.docs];
-  const title = (docId && state.fs[docId]?.name) || app.file;
+  const title = (docId && state.fs[docId]?.name) || app.title;
   const gesture = useRef<{
     g: Gesture;
     px: number;
@@ -81,32 +103,14 @@ export function Window({
   } | null>(null);
   const [snap, setSnap] = useState<Snap>(null);
 
-  // Windows power on like a CRT: a bright horizontal line opens up, then settles. Closing collapses it back.
+  const project = win.id === "projects" ? projectById(state.project) : undefined;
+  const dark = win.id === "terminal";
   const variants: Variants = {
-    hidden: () => (win.fromDock ? dockPose(win) : { opacity: 0, scaleX: 0.5, scaleY: 0.012, filter: "brightness(2.2)" }),
-    shown: win.fromDock
-      ? { opacity: 1, scale: 1, scaleX: 1, scaleY: 1, x: 0, y: 0, filter: "brightness(1)", transition: { duration: 0.26, ease: EASE } }
-      : {
-          opacity: [0, 1, 1],
-          scaleX: [0.5, 1, 1],
-          scaleY: [0.012, 0.012, 1],
-          filter: ["brightness(2.2)", "brightness(1.8)", "brightness(1)"],
-          x: 0,
-          y: 0,
-          transition: { duration: 0.34, times: [0, 0.38, 1], ease: EASE },
-        },
+    hidden: () => (win.fromDock ? dockPose(win) : { opacity: 0, scale: 0.95, y: 16 }),
+    shown: { opacity: 1, scale: 1, x: 0, y: 0, transition: { duration: 0.34, ease: EASE } },
     gone: (minimized: AppId[] | undefined) =>
-      minimized?.includes(win.id)
-        ? dockPose(win)
-        : {
-            scaleY: [1, 0.012, 0.012],
-            scaleX: [1, 1, 0],
-            opacity: [1, 1, 0],
-            filter: ["brightness(1)", "brightness(2)", "brightness(2.4)"],
-            transition: { duration: 0.28, times: [0, 0.55, 1], ease: EASE },
-          },
+      minimized?.includes(win.id) ? dockPose(win) : { opacity: 0, scale: 0.97, transition: { duration: 0.16, ease: "easeOut" } },
   };
-
 
   const begin = (g: Gesture) => (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
@@ -188,7 +192,7 @@ export function Window({
       dispatch({
         type: "frame",
         id: win.id,
-        ...snapFrame(snap),
+        ...halfFrame(snap),
         maximized: false,
       });
     setSnap(null);
@@ -208,7 +212,7 @@ export function Window({
       ? { left: 12, top: MENU_H + 12, right: 12, bottom: DOCK_CLEARANCE }
       : snap
         ? (() => {
-            const f = snapFrame(snap);
+            const f = halfFrame(snap);
             return { left: f.x, top: f.y, width: f.w, height: f.h };
           })()
         : null;
@@ -219,11 +223,11 @@ export function Window({
         aria-label={title}
         variants={variants}
         initial="hidden"
-        animate="shown"
+        animate={slot ? overviewPose(win, slot) : "shown"}
         exit="gone"
         onPointerDownCapture={() => dispatch({ type: "focus", id: win.id })}
         style={{ ...frame, zIndex: 10 + win.z }}
-        className="absolute flex flex-col rounded-md border border-frame bg-panel shadow-window"
+        className={clsx("absolute flex flex-col rounded-lg shadow-window", dark ? "bg-[#10110e] text-[#efece4]" : "bg-panel text-ink")}
       >
         <div
           onPointerDown={begin({ kind: "move" })}
@@ -232,62 +236,43 @@ export function Window({
           onPointerCancel={end}
           onDoubleClick={() => dispatch({ type: "toggleMax", id: win.id })}
           className={clsx(
-            "flex h-9 shrink-0 cursor-grab touch-none select-none items-center justify-between rounded-t-md border-b border-line px-3 font-mono text-xs active:cursor-grabbing",
-            win.id === "terminal" ? "bg-[#161614] text-[#edebe5]" : "text-ink",
+            "flex h-11 shrink-0 cursor-grab touch-none select-none items-center rounded-t-lg pl-3.5 pr-5 active:cursor-grabbing",
+            // About runs its picture up to the top edge, so its title bar floats over the page.
+            win.id === "about" && "absolute inset-x-0 top-0 z-10",
           )}
         >
-          <div className="flex gap-1.5">
-            <button
-              type="button"
-              aria-label={`Close ${app.title}`}
-              onClick={() => {
-                sound.playMechanicalClick();
-                close(win.id);
-              }}
-              className="size-[13px] rounded-[2px] border border-frame bg-accent hover:brightness-110"
-            />
-            <button
-              type="button"
-              aria-label={`Minimize ${app.title}`}
-              onClick={() => {
-                sound.playMechanicalClick();
-                dispatch({ type: "minimize", id: win.id });
-              }}
-              className="size-[13px] rounded-[2px] border border-[#8c897f] hover:bg-[#8c897f]/30"
-            />
-            <button
-              type="button"
-              aria-label={
-                win.maximized ? `Restore ${app.title}` : `Maximize ${app.title}`
-              }
-              onClick={() => {
-                sound.playMechanicalClick();
-                dispatch({ type: "toggleMax", id: win.id });
-              }}
-              className="size-[13px] rounded-[2px] border border-[#8c897f] hover:bg-[#8c897f]/30"
-            />
+          <div className="flex w-[88px] shrink-0">
+            <Control label={`Close ${app.title}`} filled focused={focused} onClick={() => close(win.id)} />
+            <Control label={`Minimize ${app.title}`} focused={focused} onClick={() => dispatch({ type: "minimize", id: win.id })} />
+            <Control label={win.maximized ? `Restore ${app.title}` : `Maximize ${app.title}`} focused={focused} onClick={() => dispatch({ type: "toggleMax", id: win.id })} />
           </div>
-          <span
-            className={clsx(
-              "font-semibold tracking-[0.04em]",
-              !focused && "opacity-60",
-            )}
-          >
-            {title}
-          </span>
-          <span className="w-[51px] text-right text-[11px] opacity-50">
-            {app.ownerOnly ? "private" : ""}
-          </span>
+          {win.id !== "about" && (
+            <span className={clsx("min-w-0 grow truncate pr-[68px] text-center text-[14px]", project ? "font-mono text-[13px] text-sub" : "font-semibold", !focused && "opacity-60")}>
+              {project ? `kittipan.net/work/${project.id}` : title}
+            </span>
+          )}
         </div>
         <div
           className={clsx(
-            "scroll-quiet min-h-0 grow rounded-b-md",
-            win.id === "terminal" ? "overflow-hidden" : "overflow-y-auto",
-            !focused && "saturate-[.85]",
+            "pane scroll-quiet min-h-0 grow rounded-b-lg",
+            win.id === "about" && "rounded-t-lg",
+            dark ? "overflow-hidden" : "overflow-y-auto",
           )}
         >
           {children}
         </div>
+        {slot && (
+          <button
+            type="button"
+            aria-label={`Go to ${title}`}
+            onClick={() => {
+              sound.playMechanicalClick();
+              dispatch({ type: "focus", id: win.id });
+              dispatch({ type: "overview", on: false });
+            }}
+            className="absolute inset-0 z-20 cursor-pointer rounded-lg outline-offset-8 hover:outline hover:outline-[6px] hover:outline-accent"
+          />
+        )}
         {!win.maximized &&
           HANDLES.map(({ edge, className }) => (
             <div
@@ -306,10 +291,34 @@ export function Window({
           <div
             aria-hidden
             style={{ ...preview, zIndex: 9 + win.z }}
-            className="pointer-events-none fixed rounded-lg border-2 border-accent bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] transition-all duration-150"
+            className="pointer-events-none fixed rounded-lg bg-[color-mix(in_srgb,var(--accent)_28%,transparent)] outline outline-2 outline-accent transition-all duration-200"
           />,
           document.body,
         )}
     </>
+  );
+}
+
+/** 12px mark inside a 28px hit area. */
+function Control({ label, filled, focused, onClick }: { label: string; filled?: boolean; focused: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        sound.playMechanicalClick();
+        onClick();
+      }}
+      className="group flex size-7 items-center justify-center"
+    >
+      <span
+        className={clsx(
+          "size-3 rounded-[3px] transition-colors",
+          filled && focused ? "bg-accent group-hover:brightness-110" : "shadow-[inset_0_0_0_1.5px_currentColor] opacity-55 group-hover:bg-current group-hover:opacity-90",
+        )}
+        aria-hidden
+      />
+    </button>
   );
 }

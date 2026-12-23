@@ -1,29 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { Trash, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { sound } from "@/lib/sound";
-import { APPS, appById, type AppId } from "./apps";
-import { useOS } from "./state";
+import { LISTED, appById, type AppId } from "./apps";
+import { MENU_H, useOS } from "./state";
 import { TRASH as TRASH_PARENT, childrenOf, create, moveInto, newId, rename, toTrash, type Kind } from "./files";
-import { KIND_ICON } from "./apps/Files";
+import { AppIcon, FileIcon, TrashIcon } from "./icons";
+import { Menu } from "./Menu";
+import { QuickLook } from "./QuickLook";
 import { cellToPx, defaultLayout, gridFor, moveIcons, pxToCell, resolveLayout, sortLayout, type Cell, type Grid, type Layout } from "./desktop";
 
 const TRASH = "trash";
-const APP_IDS = APPS.filter((a) => !a.hidden).map((a) => a.id as string);
-const STORE = "kos_icons";
+const APP_IDS = LISTED.map((a) => a.id as string);
+// About stays out even when the other apps live in the dock: somebody has to be thrown in the Trash.
+const ALWAYS = ["about"];
+const STORE = "kos_icons4";
 const ICON_W = 88;
-const ICON_H = 84;
-const MENU_H = 36;
+const ICON_H = 80;
 
 const QUIPS: Record<string, string> = {
-  about: "about.app is load-bearing. It came back.",
-  contact: "Deleting Contact? Then how would you reach me.",
+  about: "about.app came back. It holds the place up.",
+  contact: "Contact came back. How else would you reach me?",
   terminal: "terminal: rm: permission denied.",
   settings: "Settings restored. They were fine the way they were.",
-  projects: "Projects can't be deleted — only shipped.",
-  launchpad: "launchpad is owner-only. Even in the trash.",
+  projects: "Projects can't be deleted, only shipped.",
+  launchpad: "Launchpad is owner only. Even in the Trash.",
+  snake: "Snake slithered back out.",
+  beat: "Beat dropped. Then it picked itself up.",
+  booth: "Booth saw that.",
 };
 
 type Drag = { ids: string[]; primary: string; dx: number; dy: number; tilt: number; drop: string | null };
@@ -50,11 +55,12 @@ export function DesktopIcons() {
   const [absorb, setAbsorb] = useState<Absorb | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [look, setLook] = useState<string | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const marqueeStart = useRef<{ x: number; y: number; base: Set<string> } | null>(null);
 
   const files = useMemo(() => childrenOf(state.fs, null), [state.fs]);
-  const iconIds = useMemo(() => [...APP_IDS, ...files.map((f) => f.id), TRASH], [files]);
+  const iconIds = useMemo(() => [...files.map((f) => f.id), ...(state.desktopApps ? APP_IDS : ALWAYS), TRASH], [files, state.desktopApps]);
   const isFile = useCallback((id: string) => !!state.fs[id], [state.fs]);
   const nameOf = useCallback((id: string) => (id === TRASH ? "Trash" : (state.fs[id]?.name ?? appById(id as AppId).title)), [state.fs]);
   const trashFull = useMemo(() => Object.values(state.fs).some((i) => i.parent === TRASH_PARENT), [state.fs]);
@@ -220,6 +226,10 @@ export function DesktopIcons() {
   const onIconKey = (id: string) => (e: KeyboardEvent<HTMLButtonElement>) => {
     if (renaming) return;
     if (e.key === "Enter") openIcon(id);
+    else if (e.key === " " && id !== TRASH) {
+      e.preventDefault();
+      setLook(id);
+    }
     else if (e.key === "F2" && state.fs[id]) startRename(id);
     else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -231,15 +241,8 @@ export function DesktopIcons() {
     e.preventDefault();
     e.stopPropagation();
     setSelected(new Set([id]));
-    setMenu({ id, x: Math.min(e.clientX, window.innerWidth - 200), y: Math.min(e.clientY, window.innerHeight - 160) });
+    setMenu({ id, x: e.clientX, y: e.clientY });
   };
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  }, [menu]);
 
   // ── Marquee selection on empty desktop ───────────────────
   const onLayerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -275,8 +278,8 @@ export function DesktopIcons() {
     setMarquee(null);
   };
 
-  // Before mount (SSR) we don't know the viewport: render the classic single column so nothing jumps.
-  const positions: Layout = layout ?? Object.fromEntries(APP_IDS.map((id, i) => [id, { c: 0, r: i }]));
+  // Files live in localStorage, so there is nothing to place before mount.
+  const positions: Layout = layout ?? {};
   const target =
     drag && !drag.drop && layout && grid
       ? (() => {
@@ -300,7 +303,7 @@ export function DesktopIcons() {
       {marquee && (
         <div
           aria-hidden
-          className="absolute border border-accent bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"
+          className="absolute rounded-sm bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] outline outline-1 outline-accent"
           style={{ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }}
         />
       )}
@@ -327,7 +330,6 @@ export function DesktopIcons() {
           y = t.y - MENU_H;
           transform = "scale(0.15)";
         }
-        const Icon = isTrash ? (trashFull || absorb?.phase === "in" ? Trash2 : Trash) : file ? KIND_ICON[file.kind] : appById(id as AppId).icon;
         const hot = drag?.drop === id;
         const eating = absorb?.phase === "in" && layout?.[id] && absorb.to.c === layout[id].c && absorb.to.r === layout[id].r;
         const label = hot ? (isTrash ? "Drop to delete" : "Move into") : nameOf(id);
@@ -336,7 +338,7 @@ export function DesktopIcons() {
             key={id}
             type="button"
             data-cursor
-            aria-label={`${nameOf(id)} — double-click to open`}
+            aria-label={`${nameOf(id)}, double-click to open`}
             aria-pressed={selected.has(id)}
             onPointerDown={onIconDown(id)}
             onPointerMove={onIconMove}
@@ -346,7 +348,7 @@ export function DesktopIcons() {
             onKeyDown={onIconKey(id)}
             onContextMenu={onIconMenu(id)}
             className={clsx(
-              "desk-icon group absolute flex flex-col items-center gap-[7px] text-label outline-none",
+              "desk-icon group absolute flex flex-col items-center justify-end gap-1.5 text-label outline-none",
               dragging && "is-dragging",
               dragging && drag?.drop && "is-over-trash",
               absorbed && "is-trashed",
@@ -356,8 +358,14 @@ export function DesktopIcons() {
             )}
             style={{ width: ICON_W, height: ICON_H, transform: `translate(${x}px, ${y}px)` }}
           >
-            <span className={clsx("key desk-icon-key flex size-[52px] items-center justify-center", selected.has(id) && "is-selected")} style={{ transform }}>
-              <Icon size={22} strokeWidth={1.6} aria-hidden />
+            <span className="desk-icon-art" style={{ transform }}>
+              {isTrash ? (
+                <TrashIcon size={50} full={trashFull || absorb?.phase === "in"} />
+              ) : file ? (
+                <FileIcon kind={file.kind} src={file.src} content={file.content} size={50} />
+              ) : (
+                <AppIcon id={id as AppId} size={48} unlocked={state.owner.status === "owner"} />
+              )}
             </span>
             {renaming?.id === id ? (
               <input
@@ -373,13 +381,13 @@ export function DesktopIcons() {
                   if (e.key === "Escape") finishRename(false);
                 }}
                 onBlur={() => finishRename(true)}
-                className="w-[96px] rounded-sm border border-accent bg-panel px-1 text-center font-mono text-[11px] text-ink outline-none"
+                className="w-[96px] rounded-sm border-0 bg-panel px-1 text-center text-[13px] text-ink outline outline-2 outline-accent"
               />
             ) : (
               <span
                 className={clsx(
-                  "max-w-[92px] truncate whitespace-nowrap rounded-sm px-1.5 font-mono text-[11px] font-medium",
-                  selected.has(id) ? "bg-accent text-accent-ink" : "[text-shadow:0_1px_0_rgba(0,0,0,0.15)]",
+                  "max-w-[92px] shrink-0 truncate whitespace-nowrap rounded-sm px-1.5 text-[13px] font-semibold leading-[1.45]",
+                  selected.has(id) ? "bg-accent text-accent-ink" : "[text-shadow:var(--label-shadow)] group-focus-visible:bg-accent group-focus-visible:text-accent-ink group-focus-visible:[text-shadow:none]",
                 )}
               >
                 {label}
@@ -390,32 +398,28 @@ export function DesktopIcons() {
       })}
 
       {menu && (
-        <div
-          role="menu"
-          aria-label={nameOf(menu.id)}
-          onPointerDown={(e) => e.stopPropagation()}
-          style={{ left: menu.x, top: menu.y - MENU_H }}
-          className="absolute z-[170] w-[190px] rounded-md border border-black bg-[#1c1c1a] p-1.5 font-mono text-xs text-[#edebe5] shadow-[0_4px_0_#000,0_20px_50px_rgba(0,0,0,0.5)]"
-        >
-          {[
-            { label: "Open", run: () => openIcon(menu.id) },
-            ...(menuFile ? [{ label: "Rename", run: () => startRename(menu.id) }] : []),
-            ...(menu.id !== TRASH ? [{ label: "Move to Trash", run: () => absorbInto([menu.id], TRASH) }] : []),
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenu(null);
-                item.run();
-              }}
-              className="flex w-full rounded-sm px-2.5 py-1.5 text-left hover:bg-[#2e2e2a] focus:bg-[#2e2e2a] focus:outline-none"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <Menu
+          label={nameOf(menu.id)}
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: "Open", run: () => openIcon(menu.id), keys: "↩" },
+            ...(menu.id !== TRASH ? [{ label: "Quick Look", run: () => setLook(menu.id), keys: "Space" }] : []),
+            ...(menuFile ? [{ label: "Rename", run: () => startRename(menu.id), keys: "F2" }] : []),
+            ...(menu.id !== TRASH ? ["-" as const, { label: "Move to Trash", run: () => absorbInto([menu.id], TRASH), keys: "⌫" }] : []),
+          ]}
+        />
+      )}
+      {look && (state.fs[look] || appById(look as AppId)) && (
+        <QuickLook
+          id={look}
+          onClose={() => setLook(null)}
+          onOpen={() => {
+            setLook(null);
+            openIcon(look);
+          }}
+        />
       )}
     </div>
   );

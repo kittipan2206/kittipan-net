@@ -10,11 +10,12 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import type { Lang } from "@/config/profile";
+import { projectById, type Lang } from "@/config/profile";
 import { sound } from "@/lib/sound";
-import { APPS, appById, isAppId, type AppId } from "./apps";
+import { appById, isAppId, type AppId } from "./apps";
 import { isMobileViewport } from "./actions";
-import { PHASE_PROGRESS, phaseAt, shadowOffset, sunProgress, type Phase } from "./sun";
+import { phaseAt, shadowOffset, sunProgress, type Phase } from "./sun";
+import { skyClock } from "./skyClock";
 import { festivalOn, type Festival } from "./festival";
 import { registerPWA } from "./pwa";
 import { seedFs, type Fs } from "./files";
@@ -59,12 +60,18 @@ export interface Prefs {
   live: boolean;
   screensaver: Screensaver;
   cursor: CursorPref;
+  /** also keep every app on the desktop, not just in the dock */
+  desktopApps: boolean;
 }
 
 export interface OSState extends Prefs {
   windows: Win[];
   zTop: number;
   mobileApp: AppId | null;
+  /** case study open inside Projects */
+  project: string | null;
+  overview: boolean;
+  shortcuts: boolean;
   phase: Phase;
   festival: Festival | null;
   /** set from Terminal `festival <name|off>` for this session; null = follow the calendar */
@@ -115,6 +122,9 @@ type Action =
   | { type: "doc"; app: DocApp; id: string }
   | { type: "festivalOverride"; value: Festival | "off" | null }
   | { type: "owner"; owner: OSState["owner"] }
+  | { type: "project"; id: string | null }
+  | { type: "overview"; on: boolean }
+  | { type: "shortcuts"; open: boolean }
   | { type: "spotlight"; open: boolean }
   | { type: "reboot"; on: boolean }
   | { type: "toast"; text: string | null };
@@ -129,13 +139,18 @@ export const DEFAULT_PREFS: Prefs = {
   live: true,
   screensaver: "1m",
   cursor: "custom",
+  desktopApps: false,
 };
 
 const initialState: OSState = {
   ...DEFAULT_PREFS,
   windows: [
     {
-      ...appById("about").frame,
+      // Server guess for a 1440×900 screen; refitted to the real one on mount.
+      x: 136,
+      y: 56,
+      w: 952,
+      h: 728,
       id: "about",
       z: 1,
       minimized: false,
@@ -144,6 +159,9 @@ const initialState: OSState = {
   ],
   zTop: 1,
   mobileApp: null,
+  project: null,
+  overview: false,
+  shortcuts: false,
   phase: "night",
   festival: null,
   festivalOverride: null,
@@ -156,25 +174,42 @@ const initialState: OSState = {
   toast: null,
 };
 
-// Keep windows inside the area between the icon column, widget column, menu bar and dock.
-function fitFrame<T extends { x: number; y: number; w: number; h: number }>(
-  frame: T,
-  viewport?: Viewport,
-): T {
-  if (!viewport) return frame;
-  const right = viewport.w >= 1280 ? 340 : 24;
-  const maxW = Math.max(360, viewport.w - 128 - right);
-  const maxH = Math.max(320, viewport.h - 36 - 110);
-  const w = Math.min(frame.w, maxW);
-  const h = Math.min(frame.h, maxH);
-  return {
-    ...frame,
-    w,
-    h,
-    x: Math.max(8, Math.min(frame.x, viewport.w - right - w)),
-    y: Math.max(44, Math.min(frame.y, 36 + maxH - h + 12)),
-  };
+export const MENU_H = 36;
+export const DOCK_CLEARANCE = 112;
+const FILES_W = 124;
+
+/** The free area between the file column, the instrument, the menu bar and the dock. */
+export function stage({ w, h }: Viewport) {
+  const right = w >= 1280 ? 344 : 20;
+  const left = w >= 1024 ? FILES_W : 20;
+  const top = MENU_H + 18;
+  return { x: left, y: top, w: w - left - right, h: h - top - DOCK_CLEARANCE };
 }
+
+/** A new window opens centred on the free area; each further one steps down and right so titles stay visible. */
+function frameFor(id: AppId, viewport: Viewport | undefined, openCount: number) {
+  const { size } = appById(id);
+  if (!viewport) return { x: 136, y: 56, ...size };
+  const area = stage(viewport);
+  const w = Math.min(size.w, area.w);
+  const h = Math.min(size.h, area.h);
+  const step = (openCount % 5) * 26;
+  const x = area.x + (area.w - w) / 2 + step;
+  const y = area.y + Math.min((area.h - h) / 2, 40) + step;
+  // Later windows give up a little height rather than slide under the dock.
+  return { x: Math.round(Math.min(x, viewport.w - w - 12)), y: Math.round(y), w, h: Math.round(Math.min(h, area.y + area.h - y)) };
+}
+
+/** After a resize, pull windows back on screen without rearranging them. */
+function fitFrame<T extends { x: number; y: number; w: number; h: number }>(frame: T, viewport: Viewport): T {
+  const w = Math.min(frame.w, viewport.w - 24);
+  const h = Math.min(frame.h, viewport.h - MENU_H - 40);
+  return { ...frame, w, h, x: Math.max(8, Math.min(frame.x, viewport.w - w - 12)), y: Math.max(MENU_H + 8, Math.min(frame.y, viewport.h - h - 24)) };
+}
+
+/** The window in front, ignoring minimized ones. */
+export const topWindow = (windows: Win[]) =>
+  windows.filter((w) => !w.minimized).reduce<Win | undefined>((a, b) => (!a || b.z > a.z ? b : a), undefined);
 
 const mapWin = (
   state: OSState,
@@ -199,14 +234,14 @@ function reducer(state: OSState, action: Action): OSState {
         : [
             ...state.windows,
             {
-              ...fitFrame(appById(action.id).frame, action.viewport),
+              ...frameFor(action.id, action.viewport, state.windows.filter((w) => !w.minimized).length),
               id: action.id,
               z,
               minimized: false,
               maximized: false,
             },
           ];
-      return { ...state, windows, zTop: z, mobileApp: action.id };
+      return { ...state, windows, zTop: z, mobileApp: action.id, overview: false };
     }
     case "close":
       return {
@@ -263,6 +298,12 @@ function reducer(state: OSState, action: Action): OSState {
       return { ...state, festivalOverride: action.value };
     case "owner":
       return { ...state, owner: action.owner };
+    case "project":
+      return { ...state, project: action.id };
+    case "overview":
+      return { ...state, overview: action.on && state.windows.some((w) => !w.minimized) };
+    case "shortcuts":
+      return { ...state, shortcuts: action.open };
     case "spotlight":
       return { ...state, spotlight: action.open };
     case "reboot":
@@ -282,7 +323,8 @@ const STORE = {
   motion: "kos_motion",
   accent: "kos_accent",
   wallpaper: "kos_wallpaper",
-  windows: "kos_windows",
+  // v4 moved everything; old saved positions would hide the new first screen
+  windows: "kos_windows4",
   fs: "kos_fs",
   ownerHint: "kos_owner_hint",
 };
@@ -323,6 +365,13 @@ function readSavedWindows(): { windows: Win[]; zTop: number } | null {
   }
 }
 
+/** On a phone each app is a page, so the Back button closes it. On desktop the address just follows the front window. */
+const setHash = (hash: string) => {
+  if (location.hash === `#${hash}`) return;
+  if (isMobileViewport()) history.pushState(null, "", `#${hash}`);
+  else history.replaceState(null, "", `#${hash}`);
+};
+
 export function useOSStore() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -342,24 +391,30 @@ export function useOSStore() {
 
   const open = useCallback((id: AppId) => {
     dispatch({ type: "open", id, viewport: viewport() });
-    history.replaceState(null, "", `#${id}`);
+    setHash(id);
+  }, []);
+
+  const openProject = useCallback((id: string | null) => {
+    dispatch({ type: "project", id });
+    dispatch({ type: "open", id: "projects", viewport: viewport() });
+    setHash(id ? `projects/${id}` : "projects");
   }, []);
 
   const close = useCallback((id: AppId) => {
     dispatch({ type: "close", id });
-    if (location.hash === `#${id}`)
+    if (id === "projects") dispatch({ type: "project", id: null });
+    if (location.hash.slice(1).split("/")[0] === id)
       history.replaceState(null, "", location.pathname);
   }, []);
 
   const closeTop = useCallback(() => {
     if (isMobileViewport()) {
       dispatch({ type: "closeMobile" });
+      dispatch({ type: "project", id: null });
       history.replaceState(null, "", location.pathname);
       return;
     }
-    const top = [...state.windows]
-      .filter((w) => !w.minimized)
-      .sort((a, b) => b.z - a.z)[0];
+    const top = topWindow(state.windows);
     if (top) close(top.id);
   }, [state.windows, close]);
 
@@ -482,12 +537,19 @@ export function useOSStore() {
 
     const windows = readSavedWindows();
     if (windows) dispatch({ type: "restoreWindows", ...windows });
+    else dispatch({ type: "frame", id: "about", ...frameFor("about", viewport(), 0) });
     dispatch({ type: "fitAll", viewport: viewport() });
     restored.current = true;
 
-    const hash = location.hash.slice(1);
-    if (isAppId(hash))
-      dispatch({ type: "open", id: hash, viewport: viewport() });
+    // #contact opens an app, #projects/khuandon a case study, #beat/… a shared pattern (Beat reads that itself).
+    const followHash = () => {
+      const [app, rest] = location.hash.slice(1).split("/");
+      if (!isAppId(app)) return dispatch({ type: "closeMobile" });
+      if (app === "projects") dispatch({ type: "project", id: rest || null });
+      dispatch({ type: "open", id: app, viewport: viewport() });
+    };
+    followHash();
+    window.addEventListener("hashchange", followHash);
     let fs: Fs | null = null;
     try {
       fs = JSON.parse(read(STORE.fs) ?? "null");
@@ -496,6 +558,7 @@ export function useOSStore() {
     fsLoaded.current = true;
     if (read(STORE.ownerHint)) probeOwner();
     registerPWA();
+    return () => window.removeEventListener("hashchange", followHash);
   }, [probeOwner]);
 
   // Remember window layout (desktop) across visits.
@@ -513,8 +576,8 @@ export function useOSStore() {
   }, [state.fs]);
 
   useEffect(() => {
-    write(STORE.prefs, JSON.stringify({ live: state.live, screensaver: state.screensaver, cursor: state.cursor }));
-  }, [state.live, state.screensaver, state.cursor]);
+    write(STORE.prefs, JSON.stringify({ live: state.live, screensaver: state.screensaver, cursor: state.cursor, desktopApps: state.desktopApps }));
+  }, [state.live, state.screensaver, state.cursor, state.desktopApps]);
 
   useEffect(() => {
     const fit = () => dispatch({ type: "fitAll", viewport: viewport() });
@@ -522,22 +585,44 @@ export function useOSStore() {
     return () => window.removeEventListener("resize", fit);
   }, []);
 
-  // Lighting, shadow angle and festivals follow the real sun and calendar unless overridden.
+  // One clock drives the light: real time, a phase locked in Settings, or wherever the sun is being dragged.
+  useEffect(() => skyClock.lock(state.themePref), [state.themePref]);
   useEffect(() => {
-    const update = () => {
-      const now = new Date();
-      const phase = state.themePref === "auto" ? phaseAt(now) : state.themePref;
-      dispatch({ type: "phase", phase });
-      const { x, y } = shadowOffset(state.themePref === "auto" ? sunProgress(now) : PHASE_PROGRESS[phase]);
+    let phase = "";
+    const light = () => {
+      const now = skyClock.now();
+      const next = phaseAt(now);
+      if (next !== phase) dispatch({ type: "phase", phase: next });
+      phase = next;
+      const { x, y } = shadowOffset(sunProgress(now));
       document.documentElement.style.setProperty("--sx", `${x}px`);
       document.documentElement.style.setProperty("--sy", `${y}px`);
-      const o = state.festivalOverride;
-      dispatch({ type: "festival", festival: o === "off" ? null : (o ?? festivalOn(now)) });
     };
-    update();
-    const timer = setInterval(update, 60_000);
+    light();
+    const timer = setInterval(skyClock.tick, 60_000);
+    const stop = skyClock.subscribe(light);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    const check = () => {
+      const o = state.festivalOverride;
+      dispatch({ type: "festival", festival: o === "off" ? null : (o ?? festivalOn(new Date())) });
+    };
+    check();
+    const timer = setInterval(check, 60_000);
     return () => clearInterval(timer);
-  }, [state.themePref, state.festivalOverride]);
+  }, [state.festivalOverride]);
+
+  // The tab says what is in front.
+  useEffect(() => {
+    const id = isMobileViewport() ? state.mobileApp : topWindow(state.windows)?.id;
+    const what = id === "projects" ? (projectById(state.project)?.name ?? "Projects") : id && id !== "about" ? appById(id).title : null;
+    document.title = what ? `${what} | kittipan OS` : "Kittipan Sankoh, software and mobile engineer";
+  }, [state.windows, state.mobileApp, state.project]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -557,6 +642,7 @@ export function useOSStore() {
       dispatch,
       notify,
       open,
+      openProject,
       close,
       closeTop,
       setPrefs,
@@ -573,6 +659,7 @@ export function useOSStore() {
       openItem,
       notify,
       open,
+      openProject,
       close,
       closeTop,
       setPrefs,
@@ -607,5 +694,3 @@ export function useOS() {
 }
 
 export const unlockUrl = "/unlock/";
-
-export const APP_IDS = APPS.map((a) => a.id);

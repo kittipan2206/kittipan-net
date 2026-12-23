@@ -41,6 +41,16 @@ Workers & Pages → `kittipan-net` → Settings → **Variables and Secrets** (P
 
 Redeploy after changing variables.
 
+### Optional: edit the "Now" line from Launchpad
+
+Without this the site shows the text in `src/config/profile.ts`.
+
+1. Storage & databases → KV → create a namespace, e.g. `kittipan-now`.
+2. Workers & Pages → `kittipan-net` → Settings → **Bindings** → Add → **KV namespace**. Variable name: `NOW_KV`. Pick the namespace.
+3. Redeploy.
+
+`/api/now` is public and read-only. Writing goes through `/api/private/now`, which sits behind the same Access application.
+
 ## 3. Verify
 
 1. Private window → `https://kittipan.net/api/private/launchpad` → should redirect to the Access login (not JSON).

@@ -4,18 +4,20 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { clsx } from "clsx";
 import { pick, profile } from "@/config/profile";
 import { sound } from "@/lib/sound";
-import { APPS } from "../apps";
+import { LISTED, type AppId } from "../apps";
+import { playTimelapse, stopTimelapse } from "../Instrument";
+import { skyClock } from "../skyClock";
 import { useOS } from "../state";
 import { useWeather } from "../hooks";
 import { bangkokTime } from "../sun";
-import { describe } from "../weather";
+import { describe, describeAir } from "../weather";
 import { complete, runCommand, type Line } from "../terminal";
 import { VERSION_LABEL } from "../version";
 import { childrenOf, create, toTrash } from "../files";
 import { unlockUrl } from "../state";
 
 const BANNER: Line[] = [
-  { text: `kittipan OS ${VERSION_LABEL} · type \`help\` to list commands`, tone: "muted" },
+  { text: `kittipan OS ${VERSION_LABEL}. Type \`help\` to list commands.`, tone: "muted" },
 ];
 const bootedAt = Date.now();
 
@@ -23,7 +25,7 @@ type Entry = { kind: "input"; text: string } | { kind: "output"; line: Line };
 
 const toneClass: Record<NonNullable<Line["tone"]>, string> = {
   out: "text-[#d9d5cb]",
-  muted: "text-[#8c897f]",
+  muted: "text-[#a5a195]",
   accent: "text-lcd-ink",
   error: "text-lcd-ink",
 };
@@ -34,7 +36,7 @@ function Prompt({ owner }: { owner: boolean }) {
       <span className="text-lcd-ink">
         {owner ? "kittipan" : "guest"}@kittipan-os
       </span>
-      <span className="text-[#6b6962]">:~$ </span>
+      <span className="text-[#a5a195]">:~$ </span>
     </span>
   );
 }
@@ -54,7 +56,7 @@ export function Terminal() {
   const endRef = useRef<HTMLLabelElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    endRef.current?.scrollIntoView({ block: "nearest" });
   }, [entries]);
 
   const submit = () => {
@@ -64,12 +66,12 @@ export function Terminal() {
       role: profile.role.en,
       location: profile.location.en,
       email: profile.email,
-      apps: APPS.map((a) => ({ id: a.id, locked: !!a.ownerOnly && !owner })),
+      apps: LISTED.map((a) => ({ id: a.id, locked: !!a.ownerOnly && !owner })),
       owner,
       phase: state.phase,
       time: bangkokTime(now, true),
       weather: weather
-        ? `${weather.temp}°C · ${pick(describe(weather.code), state.lang)} · Bangkok`
+        ? `${weather.temp}°C in Bangkok, ${pick(describe(weather.code), state.lang)}${weather.pm25 === null ? "" : `, PM2.5 ${weather.pm25} (${pick(describeAir(weather.pm25), state.lang)})`}`
         : null,
       uptimeSeconds: Math.round((Date.now() - bootedAt) / 1000),
       version: VERSION_LABEL,
@@ -84,7 +86,7 @@ export function Terminal() {
     for (const effect of result.effects) {
       if (effect.type === "clear") next = [];
       if (effect.type === "open")
-        os.open(effect.app as (typeof APPS)[number]["id"]);
+        os.open(effect.app as AppId);
       if (effect.type === "close") os.close("terminal");
       if (effect.type === "lang") os.setLang(effect.lang);
       if (effect.type === "theme") os.setTheme(effect.value);
@@ -97,6 +99,13 @@ export function Terminal() {
       if (effect.type === "touch") os.fsApply((fs) => create(fs, "note", null, effect.name.includes(".") ? effect.name : `${effect.name}.txt`)[0]);
       if (effect.type === "festival") os.dispatch({ type: "festivalOverride", value: effect.value === "auto" ? null : effect.value });
       if (effect.type === "screensaver") window.dispatchEvent(new Event("kos:screensaver"));
+      if (effect.type === "timelapse") playTimelapse();
+      if (effect.type === "sun") {
+        stopTimelapse();
+        skyClock.scrub(effect.minutes);
+      }
+      if (effect.type === "overview") os.dispatch({ type: "overview", on: true });
+      if (effect.type === "visit") window.open(effect.url, "_blank", "noopener");
       if (effect.type === "unlock")
         setTimeout(() => (location.href = unlockUrl), 400);
     }
@@ -109,7 +118,7 @@ export function Terminal() {
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Tab") {
       e.preventDefault();
-      const { value, options } = complete(input, APPS.map((a) => a.id));
+      const { value, options } = complete(input, LISTED.map((a) => a.id));
       if (value !== input) setInput(value);
       else if (options.length > 1)
         setEntries((prev) => [...prev, { kind: "input", text: input }, { kind: "output", line: { text: options.join("   "), tone: "muted" } }]);
@@ -136,7 +145,7 @@ export function Terminal() {
 
   return (
     <div
-      className="scroll-quiet h-full min-h-full overflow-y-auto bg-[#0d0e0c] px-5 py-4 font-mono text-[13px] leading-[1.75] text-[#d9d5cb] sm:px-6 sm:text-sm"
+      className="scroll-quiet h-full overflow-y-auto bg-transparent px-6 pb-5 pt-1 font-mono text-[14px] leading-[1.75] text-[#d9d5cb] sm:text-[15px]"
       onClick={() => {
         if (!window.getSelection()?.toString()) inputRef.current?.focus();
       }}
@@ -161,7 +170,7 @@ export function Terminal() {
           ),
         )}
       </div>
-      <label className="flex items-center" ref={endRef}>
+      <label className="flex scroll-mb-5 items-center" ref={endRef}>
         <Prompt owner={owner} />
         <span className="sr-only">Command</span>
         <input
@@ -175,7 +184,7 @@ export function Terminal() {
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="send"
-          className="min-w-0 grow border-0 bg-transparent p-0 font-mono text-[16px] text-[#edebe5] caret-[var(--lcd-ink)] outline-none focus-visible:outline-none sm:text-sm"
+          className="min-w-0 grow border-0 bg-transparent p-0 font-mono text-[16px] text-[#edebe5] caret-[var(--lcd-ink)] outline-none focus-visible:outline-none sm:text-[15px]"
         />
       </label>
     </div>

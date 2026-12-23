@@ -3,80 +3,65 @@
 @tailwind utilities;
 
 /* ─── kittipan OS design tokens ───────────────────────────────────────────
-   One accent (safety orange). Surfaces flip light/dark with the sun over Bangkok:
-   html[data-phase] is set pre-paint by the inline script in layout.tsx, then kept live by OS.tsx. */
+   Three materials. Surfaces: one continuous sheet, soft shadow, divided by space.
+   Keys: only things you press are raised, and their edge follows the sun.
+   Instrument: the LCD, used for live readings and nothing else.
+   html[data-phase] is set pre-paint by the inline script in layout.tsx, then kept live by state.tsx. */
 :root {
   --accent: #ff5500;
-  --accent-ink: #161616;
+  --accent-ink: #171715;
   --led: #5fd384;
   --lcd: #1b1c18;
   --lcd-rim: #24251f;
-  --lcd-edge: #050505;
   --lcd-ink: #ff6a1f;
-  --lcd-text: #d9d5cb;
-  --lcd-sub: #8c897f;
-  --lcd-line: #4a4a42;
-  --r-sm: 4px;
-  --r-md: 8px;
-  --r-lg: 12px;
-  --r-xl: 16px;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --lcd-text: #e4e0d6;
+  --lcd-sub: #a5a195;
+  --lcd-line: #34352e;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Hard shadow offset follows the sun (set live by OS.tsx): light from the east at dawn, west at dusk. */
+  /* Key edge leans away from the sun (set live by state.tsx): west at dawn, straight down at noon, east at dusk. */
   --sx: 0px;
   --sy: 3px;
-  --shadow-hard: var(--sx) var(--sy) 0 var(--frame);
-  --shadow-pressed: calc(var(--sx) / 3) 1px 0 var(--frame);
   --lcd-glow: 45%;
 
   /* dark surfaces are the default (night) */
-  --panel: #1c1c1a;
-  --card: #222220;
-  --frame: #050505;
-  --ink: #edebe5;
-  --sub: #a9a69e;
-  --line: #34332f;
-  --key: #282826;
-  --chip: #2f2f2b;
-  --bar: rgba(22, 22, 20, 0.86);
-  --label: #edebe5;
-  --win-shadow: calc(var(--sx) * 1.3) calc(var(--sy) + 1px) 0 #050505, calc(var(--sx) * 5) 30px 90px rgba(255, 85, 0, 0.1);
-  --sky: linear-gradient(180deg, #06070a 0%, #0e1116 60%, #17191d 100%);
-  --dot: rgba(255, 255, 255, 0.05);
+  --panel: #171815;
+  --card: #21221d;
+  --ink: #efece4;
+  --sub: #b3afa5;
+  --line: #303129;
+  --key: #2e2f29;
+  --key-edge: #070705;
+  --key-light: rgba(255, 255, 255, 0.12);
+  --chip: #2a2b25;
+  --bar: rgba(255, 255, 255, 0.1);
+  --label: #f4f1e8;
+  --label-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  --win-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 6px rgba(0, 0, 0, 0.3), calc(var(--sx) * 4) 30px 70px -14px rgba(0, 0, 0, 0.75);
   color-scheme: dark;
 }
 
 html[data-phase="dawn"],
 html[data-phase="day"] {
-  --panel: #f4f3ef;
-  --card: #faf9f6;
-  --frame: #1a1a18;
-  --ink: #161616;
-  --sub: #57554f;
-  --line: #d3d0c8;
-  --key: #fbfaf7;
-  --chip: #e6e3dc;
-  --bar: rgba(244, 243, 239, 0.86);
-  --label: #161616;
-  --win-shadow: calc(var(--sx) * 1.3) calc(var(--sy) + 1px) 0 #1a1a18, calc(var(--sx) * 5) 30px 60px rgba(0, 0, 0, 0.12);
+  --panel: #fbf9f3;
+  --card: #f2eee3;
+  --ink: #171715;
+  --sub: #57554d;
+  --line: #e2ddd0;
+  --key: #fffdf8;
+  --key-edge: #b9b2a1;
+  --key-light: #ffffff;
+  --chip: #ebe6d9;
+  --bar: rgba(255, 255, 255, 0.5);
+  --label: #171715;
+  --label-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+  --win-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 4px rgba(30, 26, 18, 0.14), calc(var(--sx) * 4) 28px 60px -18px rgba(30, 26, 18, 0.45);
   --lcd-glow: 22%;
   color-scheme: light;
-}
-
-html[data-phase="dawn"] {
-  --sky: linear-gradient(180deg, #e8b597 0%, #ead5c2 50%, #e3ddd3 100%);
-  --dot: rgba(22, 22, 22, 0.08);
-}
-html[data-phase="day"] {
-  --sky: linear-gradient(180deg, #c6dae3 0%, #dde2df 50%, #e4e1d9 100%);
-  --dot: rgba(22, 22, 22, 0.07);
-}
-html[data-phase="dusk"] {
-  --sky: linear-gradient(180deg, #27263a 0%, #6e4444 55%, #c4724a 100%);
-  --dot: rgba(255, 255, 255, 0.06);
-  --label: #f4f2ec;
-  --win-shadow: calc(var(--sx) * 1.3) calc(var(--sy) + 1px) 0 #050505, calc(var(--sx) * 5) 30px 90px rgba(0, 0, 0, 0.35);
-  --lcd-glow: 34%;
 }
 
 /* Accent presets (Settings → Accent). */
@@ -89,15 +74,6 @@ html[data-accent="blue"] {
   --lcd-ink: #5a9bff;
 }
 
-/* Plain wallpaper: flat chassis color instead of the sky. Declared after the phase skies so it wins. */
-html[data-wallpaper="plain"] {
-  --sky: #111210;
-}
-html[data-wallpaper="plain"][data-phase="dawn"],
-html[data-wallpaper="plain"][data-phase="day"] {
-  --sky: #e4e1d9;
-}
-
 html,
 body {
   height: 100%;
@@ -107,7 +83,7 @@ body {
   margin: 0;
   background: #111210;
   color: var(--ink);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior: none;
@@ -125,71 +101,82 @@ body {
 
 @layer components {
   .wallpaper {
-    background: var(--sky);
+    background: #14171c;
   }
-  .dots {
-    background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
-    background-size: 16px 16px;
+  html[data-phase="dawn"] .wallpaper,
+  html[data-phase="day"] .wallpaper {
+    background: #dfe1da;
   }
 
-  /* Keycap: hard offset shadow, physically presses down. */
+  /* Key: the one raised thing in the system, so raised always means pressable. */
   .key {
     background: var(--key);
     color: var(--ink);
-    border: 1px solid var(--frame);
     border-radius: var(--r-md);
-    box-shadow: var(--shadow-hard);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow:
+      inset 0 1px 0 var(--key-light),
+      calc(var(--sx) * 0.5) var(--sy) 0 var(--key-edge),
+      calc(var(--sx) * 1.5) 8px 14px -6px rgba(20, 18, 14, 0.3);
     transition:
-      transform 80ms var(--ease),
-      box-shadow 80ms var(--ease),
-      background-color 200ms var(--ease);
-  }
-  .key:hover {
-    background: var(--card);
-  }
-  .key:active,
-  .key[aria-pressed="true"] {
-    transform: translateY(2px);
-    box-shadow: var(--shadow-pressed);
+      transform 160ms var(--ease),
+      box-shadow 160ms var(--ease),
+      background-color 160ms var(--ease),
+      filter 160ms var(--ease);
   }
   .key-accent {
     background: var(--accent);
     color: var(--accent-ink);
-    border-color: #161616;
-    box-shadow: var(--sx) var(--sy) 0 #161616;
+    --key-light: rgba(255, 255, 255, 0.4);
+    --key-edge: color-mix(in srgb, var(--accent) 62%, black);
+    font-weight: 700;
   }
-  .key-accent:hover {
-    background: color-mix(in srgb, var(--accent) 85%, white);
-  }
-  .key-accent:active {
-    box-shadow: calc(var(--sx) / 3) 1px 0 #161616;
+  .key:disabled {
+    opacity: 0.45;
   }
 
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--frame);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-hard);
+  /* App keycap: coloured plastic with a bevel. */
+  .app-key {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.16),
+      0 2px 3px rgba(20, 18, 14, 0.24),
+      calc(var(--sx) * 1.2) 9px 16px -7px rgba(20, 18, 14, 0.42);
+    transition:
+      transform 220ms var(--ease),
+      box-shadow 220ms var(--ease);
+  }
+  .file-art {
+    display: block;
+    flex-shrink: 0;
+    filter: drop-shadow(calc(var(--sx) * 0.3) 2px 2px rgba(20, 18, 14, 0.24)) drop-shadow(var(--sx) 7px 7px rgba(20, 18, 14, 0.16));
   }
 
   .lcd {
     position: relative;
     background: var(--lcd);
     color: var(--lcd-text);
-    border: 1px solid var(--lcd-edge);
-    border-radius: var(--r-lg);
+    border-radius: var(--r-xl);
     box-shadow:
-      var(--sx) var(--sy) 0 var(--lcd-edge),
-      inset 0 0 0 4px var(--lcd-rim);
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 0 0 5px var(--lcd-rim),
+      0 3px 6px rgba(20, 18, 14, 0.25),
+      calc(var(--sx) * 2) 18px 40px -14px rgba(20, 18, 14, 0.5);
   }
-  /* Faint horizontal pixel rows, like a real backlit LCD. */
+  /* Faint pixel rows, like a real backlit LCD. */
   .lcd::after {
     content: "";
     position: absolute;
-    inset: 4px;
+    inset: 5px;
     border-radius: inherit;
     pointer-events: none;
-    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 3px);
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px);
   }
   /* Unlit segments behind LCD text ("88:88"). */
   .lcd-stack {
@@ -206,37 +193,125 @@ body {
     font-family: var(--font-dot), var(--font-mono), monospace;
     font-weight: 800;
     color: var(--lcd-ink);
-    letter-spacing: 0.02em;
-    line-height: 1;
-    text-shadow: 0 0 18px color-mix(in srgb, var(--lcd-ink) var(--lcd-glow), transparent);
+    line-height: 0.9;
+    text-shadow: 0 2px 18px color-mix(in srgb, var(--lcd-ink) var(--lcd-glow), transparent);
   }
 
-  .caps {
-    font-size: 10px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
+  /* Choice of one: a recessed track with a raised thumb. */
   .segmented {
     display: inline-flex;
-    border: 1px solid var(--line);
-    border-radius: var(--r-sm);
-    overflow: hidden;
+    padding: 3px;
+    gap: 2px;
+    border-radius: var(--r-md);
+    background: var(--chip);
   }
   .segmented > button {
-    padding: 0 10px;
-    height: 28px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 13px;
+    height: 32px;
+    border-radius: 7px;
     color: var(--sub);
-    font-size: 11px;
+    font-size: 14px;
+    font-weight: 500;
+    text-transform: capitalize;
+    white-space: nowrap;
+  }
+  .segmented > button:hover {
+    color: var(--ink);
   }
   .segmented > button[aria-pressed="true"] {
-    background: var(--ink);
-    color: var(--panel);
+    background: var(--key);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow:
+      inset 0 1px 0 var(--key-light),
+      0 1px 3px rgba(20, 18, 14, 0.28);
+  }
+
+  /* Menus */
+  .menu {
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: var(--r-lg);
+    padding: 6px;
+    font-size: 14px;
+    box-shadow: var(--win-shadow);
+  }
+  .menu-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    text-align: left;
+    color: inherit;
+    text-decoration: none;
+  }
+  .menu-item:hover,
+  .menu-item:focus-visible {
+    background: var(--accent);
+    color: var(--accent-ink);
+    outline: none;
+  }
+
+  .field {
+    width: 100%;
+    border-radius: var(--r-md);
+    border: 0;
+    background: var(--card);
+    padding: 11px 14px;
+    font-size: 16px;
+    color: var(--ink);
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .field:focus {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .link {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+  .link:hover {
+    text-decoration-color: var(--accent);
+  }
+
+  .pane {
+    container-type: size;
+  }
+  .modal {
+    margin: auto;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
+  }
+  .modal::backdrop {
+    background: rgba(8, 9, 11, 0.45);
+  }
+  .modal[open] {
+    animation: modal-in 240ms var(--ease);
   }
 
   .scroll-quiet {
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
   }
 }
 
@@ -275,56 +350,13 @@ body {
 }
 @keyframes boot-scan {
   to {
-    top: 100%;
+    transform: translateY(100vh);
     opacity: 0;
   }
 }
 @keyframes boot-hide {
   to {
     visibility: hidden;
-  }
-}
-
-/* Live wallpaper */
-.lw-star {
-  position: absolute;
-  border-radius: 50%;
-  background: #fff;
-  animation: lw-twinkle var(--d) ease-in-out var(--delay) infinite;
-}
-.lw-cloud {
-  position: absolute;
-  left: -40vw;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
-  filter: blur(30px);
-  animation: lw-drift var(--d) linear var(--delay) infinite;
-}
-.lw-rain {
-  position: absolute;
-  top: -20vh;
-  width: 1px;
-  height: 14vh;
-  background: linear-gradient(transparent, rgba(255, 255, 255, 0.32));
-  animation: lw-fall var(--d) linear var(--delay) infinite;
-}
-@keyframes lw-twinkle {
-  0%,
-  100% {
-    opacity: 0.15;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-@keyframes lw-drift {
-  to {
-    transform: translateX(150vw);
-  }
-}
-@keyframes lw-fall {
-  to {
-    transform: translateY(130vh);
   }
 }
 
@@ -522,23 +554,21 @@ html[data-phase="day"] .kos-cursor-layer {
   left: 0;
   top: 0;
   touch-action: none;
-  transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 420ms var(--ease);
 }
 .desk-icon.is-dragging {
   z-index: 200;
   transition: none;
 }
-.desk-icon.is-dragging .desk-icon-key {
+.desk-icon.is-dragging .desk-icon-art {
   transition: transform 90ms linear;
-  box-shadow:
-    var(--shadow-hard),
-    calc(var(--sx) * 2) calc(var(--sy) + 12px) 22px rgba(0, 0, 0, 0.28);
+  filter: drop-shadow(calc(var(--sx) * 2) 16px 14px rgba(0, 0, 0, 0.32));
 }
 .desk-icon.is-trashed {
   z-index: 200;
   transition: transform 320ms cubic-bezier(0.5, 0, 0.75, 0);
 }
-.desk-icon.is-trashed .desk-icon-key,
+.desk-icon.is-trashed .desk-icon-art,
 .desk-icon.is-trashed > span:last-child {
   opacity: 0;
   transition:
@@ -546,10 +576,10 @@ html[data-phase="day"] .kos-cursor-layer {
     opacity 320ms;
 }
 .desk-icon.is-respawn {
-  transition: transform 640ms cubic-bezier(0.34, 1.7, 0.5, 1);
+  transition: transform 640ms var(--ease);
 }
-.desk-icon.is-respawn .desk-icon-key {
-  animation: icon-respawn 640ms cubic-bezier(0.34, 1.8, 0.5, 1);
+.desk-icon.is-respawn .desk-icon-art {
+  animation: icon-respawn 640ms var(--ease);
 }
 .desk-icon.is-over-trash {
   opacity: 0.55;
@@ -560,8 +590,8 @@ html[data-phase="day"] .kos-cursor-layer {
 .desk-icon.is-hot {
   z-index: 250;
 }
-.desk-icon.is-eating .desk-icon-key {
-  animation: trash-gulp 520ms cubic-bezier(0.34, 1.8, 0.5, 1) 180ms;
+.desk-icon.is-eating .desk-icon-art {
+  animation: trash-gulp 520ms var(--ease) 180ms;
 }
 @keyframes trash-gulp {
   30% {
@@ -571,19 +601,28 @@ html[data-phase="day"] .kos-cursor-layer {
     transform: scaleX(0.92) scaleY(1.1);
   }
 }
-.desk-icon.is-hot .desk-icon-key {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: #161616;
+.desk-icon-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: transform 200ms var(--ease);
+}
+.desk-icon.is-hot .desk-icon-art {
   animation: trash-wiggle 360ms ease-in-out infinite;
 }
-.desk-icon-key.is-selected {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+/* The lid tips open when something is about to drop in. */
+.trash-lid {
+  transform-origin: 39px 13px;
+  transition: transform 260ms var(--ease);
 }
-.desk-icon:focus-visible .desk-icon-key {
+.is-hot .trash-lid,
+.is-eating .trash-lid {
+  transform: rotate(38deg);
+}
+.desk-icon:focus-visible .desk-icon-art {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 .icon-target {
   border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
@@ -612,43 +651,32 @@ html[data-phase="day"] .kos-cursor-layer {
   }
 }
 
-/* Springy hover: keys lift a little and settle with overshoot. */
 @media (hover: hover) and (pointer: fine) {
-  .key {
-    transition:
-      transform 260ms cubic-bezier(0.34, 1.8, 0.5, 1),
-      box-shadow 260ms cubic-bezier(0.34, 1.8, 0.5, 1),
-      background-color 200ms var(--ease);
-  }
   .key:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+  }
+  .dock-item:hover .app-key,
+  .grid-item:hover .app-key {
+    transform: translateY(-7px) scale(1.09);
+  }
+  .desk-icon:hover .desk-icon-art {
     transform: translateY(-2px);
-    box-shadow: calc(var(--sx) * 1.3) calc(var(--sy) + 2px) 0 var(--frame);
-  }
-  .key-accent:hover {
-    box-shadow: calc(var(--sx) * 1.3) calc(var(--sy) + 2px) 0 #161616;
-  }
-  /* Unlayered hover would beat the layered :active rule, so restate the press here. */
-  .key:active,
-  .key[aria-pressed="true"] {
-    transition-duration: 70ms;
-    transform: translateY(2px);
-    box-shadow: var(--shadow-pressed);
-  }
-  .key-accent:active {
-    box-shadow: calc(var(--sx) / 3) 1px 0 #161616;
-  }
-  .key:hover > svg {
-    animation: key-nudge 420ms cubic-bezier(0.34, 1.8, 0.5, 1);
   }
 }
-@keyframes key-nudge {
-  30% {
-    transform: translateY(-2px) scale(1.08);
-  }
-  60% {
-    transform: translateY(1px) scale(0.97);
-  }
+.key:active,
+.key[aria-pressed="true"] {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 var(--key-light),
+    0 1px 0 var(--key-edge);
 }
+.dock-item:active .app-key,
+.grid-item:active .app-key {
+  transform: translateY(1px) scale(0.95);
+  transition-duration: 60ms;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -664,27 +692,28 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .festival,
-  .boot-reveal,
-  .lw-cloud,
-  .lw-rain {
+  .boot-reveal {
     display: none;
-  }
-  .lw-star {
-    animation: none;
-    opacity: 0.5;
   }
   .caret {
     animation: none;
   }
 }
 html[data-motion="reduced"] .festival,
-html[data-motion="reduced"] .boot-reveal,
-html[data-motion="reduced"] .lw-cloud,
-html[data-motion="reduced"] .lw-rain {
+html[data-motion="reduced"] .boot-reveal {
   display: none;
 }
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::after {
   transition-duration: 0ms !important;
   animation-duration: 0ms !important;
+}
+
+.booth-flash {
+  animation: booth-flash 420ms var(--ease) forwards;
+}
+@keyframes booth-flash {
+  to {
+    opacity: 0;
+  }
 }

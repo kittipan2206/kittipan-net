@@ -3,6 +3,9 @@
 > Decisions locked in a grill-me session on 2026-09-27. Mockup: https://claude.ai/artifact/W6hXFB6Gb4gq8bgoYJWvqS
 > Work on `develop` (feature branches off it). Never push to `main`.
 
+> **Updated for 4.0 (2026-12-23).** The hard constraints, owner mode and versioning sections still hold. Where the art direction, design system, layout, app list or file map differ from the code, the code wins:
+> no uppercase micro-labels or hard offset frames, body text 15 px and up, one LCD clock panel, a drawn Bangkok skyline (`src/os/skyline.ts`), new apps Beat and Booth, and static pages at `/work/<id>/` and `/resume/`.
+
 ---
 
 You are building **kittipan OS**: kittipan.net rebuilt as a personal operating system in the browser. It is the owner's public identity page _and_ his private hub. Guests can explore everything public; private apps unlock only after Cloudflare Access verifies the owner. The goal is **memorable identity**, not a recruiter funnel — but the content must still be real, fast and accessible.
@@ -10,7 +13,7 @@ You are building **kittipan OS**: kittipan.net rebuilt as a personal operating s
 ## Hard constraints
 
 - **Free forever.** Cloudflare Pages (static) + Pages Functions (Workers free plan, 100k req/day) + Cloudflare Access (Zero Trust free). No paid services, no API keys in the client.
-- **No new runtime dependencies** unless a few lines of code cannot do the job. Already installed: `next` 15, `react` 19, `framer-motion`, `qrcode.react`, `canvas-confetti`, `clsx`, `tailwind-merge`, `lucide-react`.
+- **No new runtime dependencies** unless a few lines of code cannot do the job. Already installed: `next` 15, `react` 19, `framer-motion`, `qrcode.react`, `clsx`, `lucide-react`.
 - **The repo is public.** Nothing private goes in source: not in `src/`, not in `functions/`. Private data comes from Cloudflare env vars/secrets at request time.
 - **Private data never ships in the static bundle.** Hiding UI with `if (isOwner)` is not security. Even the _names_ of private projects must come from the protected API.
 - **Never publish the real house model** (`projects/home3d/public/models/house.glb`) or live presence/door/camera/light-state data.
@@ -101,7 +104,7 @@ kittipan.net (static, public)
 
 - Real `<button>` / `<a>` everywhere, visible focus rings, `aria-label` on icon buttons, Esc closes the top window/sheet.
 - No `maximumScale` on the viewport. Text contrast ≥ 4.5:1 in every phase.
-- About + Contact content present in the static HTML. OG image at `public/og.png` (1200×630).
+- About + Contact content present in the static HTML. OG image at `public/og.jpg` (1200×630).
 
 ## File map
 

@@ -7,13 +7,13 @@ export interface Grid {
 }
 
 export const CELL_W = 92;
-export const CELL_H = 96;
+export const CELL_H = 88;
 export const ORIGIN_X = 16;
 export const ORIGIN_Y = 56;
-const DOCK_RESERVE = 116;
+const DOCK_RESERVE = 20;
 
 export function gridFor(vw: number, vh: number): Grid {
-  const right = vw >= 1280 ? 340 : 16; // keep clear of the widget column
+  const right = vw >= 1280 ? 344 : 16; // keep clear of the instrument
   return {
     cols: Math.max(1, Math.floor((vw - ORIGIN_X - right) / CELL_W)),
     rows: Math.max(1, Math.floor((vh - ORIGIN_Y - DOCK_RESERVE) / CELL_H)),
@@ -45,19 +45,15 @@ export function nearestFree(want: Cell, taken: Set<string>, grid: Grid): Cell {
   return best ?? want;
 }
 
-/** Apps fill the first column top-down (wrapping right); files stack down the rightmost column; trash sits bottom-right. */
+/** Files run down the left edge, then any apps; the Trash keeps the bottom-left corner. */
 export function defaultLayout(ids: string[], grid: Grid, trashId = "trash", isFile: (id: string) => boolean = () => false): Layout {
   const layout: Layout = {};
-  const taken = new Set<string>();
-  const place = (id: string, want: Cell) => {
-    const cell = taken.has(key(want)) ? nearestFree(want, taken, grid) : want;
-    layout[id] = cell;
-    taken.add(key(cell));
-  };
-  const apps = ids.filter((id) => id !== trashId && !isFile(id));
-  apps.forEach((id, i) => place(id, { c: Math.floor(i / grid.rows), r: i % grid.rows }));
-  if (ids.includes(trashId)) place(trashId, { c: grid.cols - 1, r: grid.rows - 1 });
-  ids.filter(isFile).forEach((id, i) => place(id, { c: grid.cols - 1, r: i }));
+  const corner = { c: 0, r: grid.rows - 1 };
+  if (ids.includes(trashId)) layout[trashId] = corner;
+  const free: Cell[] = [];
+  for (let c = 0; c < grid.cols; c++) for (let r = 0; r < grid.rows; r++) if (c !== corner.c || r !== corner.r) free.push({ c, r });
+  const rest = ids.filter((id) => id !== trashId);
+  [...rest.filter(isFile), ...rest.filter((id) => !isFile(id))].forEach((id, i) => (layout[id] = free[i] ?? corner));
   return layout;
 }
 

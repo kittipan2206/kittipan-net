@@ -17,6 +17,10 @@ export type Effect =
   | { type: "reboot" }
   | { type: "unlock" }
   | { type: "screensaver" }
+  | { type: "timelapse" }
+  | { type: "sun"; minutes: number | null }
+  | { type: "overview" }
+  | { type: "visit"; url: string }
   | { type: "rm"; name: string }
   | { type: "touch"; name: string }
   | { type: "festival"; value: "songkran" | "loykrathong" | "newyear" | "off" | "auto" };
@@ -48,14 +52,17 @@ const HELP: Line[] = [
   { text: "commands", tone: "muted" },
   { text: "  whoami            who runs this machine" },
   { text: "  ls [apps]         list apps" },
-  { text: "  open <app>        open an app (about, contact, …)" },
+  { text: "  open <app>        open an app (about, beat, booth, …)" },
   { text: "  lang <th|en>      switch content language" },
   { text: "  theme <phase>     auto | dawn | day | dusk | night" },
+  { text: "  sun <18:30|now>   move the sun over Bangkok" },
+  { text: "  timelapse         a whole day in twenty seconds" },
   { text: "  sound <on|off>    keyboard clicks" },
   { text: "  date · weather    Bangkok, right now" },
   { text: "  neofetch          system info" },
   { text: "  ls files · cat · rm · touch   your desktop files" },
   { text: "  play snake        a game on the LCD" },
+  { text: "  windows · resume  see everything open · print my résumé" },
   { text: "  unlock            owner sign-in" },
   { text: "  version           build info · `changelog` for what's new" },
   { text: "  clear · reboot · screensaver · exit" },
@@ -119,7 +126,7 @@ export function runCommand(input: string, ctx: TerminalContext): Result {
 
     case "cd":
       return ok({
-        text: "no directories here — everything is an app. try `open <app>`.",
+        text: "no directories here, everything is an app. try `open <app>`.",
         tone: "muted",
       });
 
@@ -141,6 +148,23 @@ export function runCommand(input: string, ctx: TerminalContext): Result {
             ? "lighting follows the sun over Bangkok again"
             : `lighting locked to ${arg}`,
       });
+
+    case "sun": {
+      if (arg === "now") return fx([{ type: "sun", minutes: null }], { text: "back to the real sun" });
+      const m = arg.match(/^([01]?\d|2[0-3])[:.]([0-5]\d)$/);
+      if (!m) return err("usage: sun <hh:mm|now>");
+      return fx([{ type: "sun", minutes: Number(m[1]) * 60 + Number(m[2]) }], { text: `the sun is where it would be at ${m[1].padStart(2, "0")}:${m[2]}. \`sun now\` puts it back` });
+    }
+
+    case "timelapse":
+      return fx([{ type: "timelapse" }], { text: "watch the window behind this one…", tone: "muted" });
+
+    case "windows":
+      return fx([{ type: "overview" }]);
+
+    case "resume":
+    case "cv":
+      return fx([{ type: "visit", url: "/resume/" }], { text: "opening the résumé in a new tab…", tone: "muted" });
 
     case "sound":
       if (arg !== "on" && arg !== "off") return err("usage: sound <on|off>");
@@ -166,8 +190,8 @@ export function runCommand(input: string, ctx: TerminalContext): Result {
         { text: "Host     Cloudflare Pages (edge)" },
         { text: "Kernel   Next.js 15 · React 19" },
         { text: `Uptime   ${formatUptime(ctx.uptimeSeconds)}` },
-        { text: `Theme    industrial · ${ctx.phase}` },
-        { text: "Font     IBM Plex Mono · Doto" },
+        { text: `Light    ${ctx.phase}, by the real sun` },
+        { text: "Font     IBM Plex · Doto" },
         { text: "Cost     0 THB / month" },
       );
 
@@ -190,7 +214,7 @@ export function runCommand(input: string, ctx: TerminalContext): Result {
     case "changelog":
       return ok(
         { text: "what's new → github.com/kittipan2206/kittipan-net/blob/main/CHANGELOG.md" },
-        { text: "or see Settings → System", tone: "muted" },
+        { text: "or see Help, What's new", tone: "muted" },
       );
 
     case "play":
@@ -213,7 +237,7 @@ export function runCommand(input: string, ctx: TerminalContext): Result {
       const file = (ctx.files ?? []).find((f) => f.name.toLowerCase() === name.toLowerCase());
       if (!file) return err(`cat: ${name}: no such file`);
       if (file.kind === "folder") return err(`cat: ${name}: is a folder`);
-      if (file.kind === "image") return ok({ text: `cat: ${name}: binary image — open it from the desktop`, tone: "muted" });
+      if (file.kind === "image") return ok({ text: `cat: ${name}: binary image, open it from the desktop`, tone: "muted" });
       return ok(...(file.content ?? "").split("\n").map((text) => ({ text })));
     }
 
@@ -255,7 +279,7 @@ export function runCommand(input: string, ctx: TerminalContext): Result {
     case "hi":
     case "สวัสดี":
       return ok({
-        text: "สวัสดีครับ — type `help` to look around.",
+        text: "สวัสดีครับ. type `help` to look around.",
         tone: "accent",
       });
 
@@ -274,7 +298,7 @@ export function runCommand(input: string, ctx: TerminalContext): Result {
 // Tab completion: first word completes commands, the second completes that command's arguments.
 export const COMMANDS = [
   "help", "whoami", "ls", "open", "lang", "theme", "sound", "date", "weather", "neofetch",
-  "unlock", "version", "changelog", "clear", "reboot", "screensaver", "exit", "echo", "play", "festival", "cat", "rm", "touch",
+  "unlock", "version", "changelog", "clear", "reboot", "screensaver", "sun", "timelapse", "windows", "resume", "exit", "echo", "play", "festival", "cat", "rm", "touch",
 ];
 
 export function complete(input: string, apps: string[]): { value: string; options: string[] } {

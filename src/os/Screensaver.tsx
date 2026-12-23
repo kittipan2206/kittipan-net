@@ -93,8 +93,8 @@ export function Screensaver() {
         className="absolute left-0 top-0 flex flex-col items-center gap-3 will-change-transform"
       >
         <LcdText className="text-[120px]" text={now ? bangkokTime(now) : "--:--"} />
-        <span className="caps text-[#6b6962]">
-          {now ? `${bangkokDate(now)} · Bangkok` : ""}
+        <span className="text-[17px] text-[#a5a195]">
+          {now ? `${bangkokDate(now)}, Bangkok` : ""}
         </span>
       </div>
     </div>

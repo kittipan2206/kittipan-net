@@ -11,7 +11,6 @@ const config: Config = {
         led: "var(--led)",
         panel: "var(--panel)",
         card: "var(--card)",
-        frame: "var(--frame)",
         ink: "var(--ink)",
         sub: "var(--sub)",
         line: "var(--line)",
@@ -43,7 +42,13 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Layouts answer to their window, not the screen: every scroll area is a size container (.pane in globals.css).
+    ({ addVariant }: { addVariant: (name: string, rule: string) => void }) => {
+      addVariant("roomy", "@container (min-width: 520px)");
+      addVariant("wide", "@container (min-width: 740px)");
+    },
+  ],
 };
 
 export default config;
