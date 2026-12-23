@@ -5,6 +5,8 @@ Add entries under **Unreleased** as you work, then run `npm run release -- <patc
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-23
+
 ### Added
 - Bangkok skyline wallpaper drawn in code: MahaNakhon, Baiyoke, Wat Arun and the Rama VIII bridge, with clouds, trains, stars, the real moon phase, and rain when it rains.
 - Drag the sun on the clock panel to see any hour, or play a whole day as a time-lapse.
